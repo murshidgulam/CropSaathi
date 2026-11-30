@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 
 import {
@@ -6,13 +5,18 @@ import {
 } from 'react-native';
 
 // SCREENS
+import WelcomeScreen from './screens/WelcomeScreen';
+import RegistrationScreen from './screens/RegistrationScreen';
+import LoginScreen from './screens/LoginScreen';
+import OtpVerificationScreen from './screens/OtpVerificationScreen';
 import HomeScreen from './screens/HomeScreen';
+import SelectCropScreen from './screens/SelectCropScreen';
 import ScanScreen from './screens/ScanScreen';
+import ReviewPhotoScreen from './screens/ReviewPhotoScreen';
 import ResultScreen from './screens/ResultScreen';
 import HistoryScreen from './screens/HistoryScreen';
-
-// STYLES
-import styles from './styles/appStyles';
+import MyProfileScreen from './screens/MyProfileScreen';
+import EditProfileScreen from './screens/EditProfileScreen';
 
 // REUSABLE COMPONENTS
 import Header from './components/Header';
@@ -42,6 +46,16 @@ import {
   openGalleryPicker,
 } from './services/imagePickerService';
 
+import {
+  sendPhoneOtp,
+  verifyPhoneOtp,
+} from './services/firebaseAuthService';
+
+import {
+  registerUserOnBackend,
+  loginUserOnBackend,
+} from './services/authApiService';
+
 // HOOKS
 import useCropDiseaseModel from './hooks/useCropDiseaseModel';
 import useScanHistory from './hooks/useScanHistory';
@@ -50,8 +64,24 @@ import useScanHistory from './hooks/useScanHistory';
 import diseaseGuidance from './diseaseGuidance';
 
 export default function App() {
+
   // SCREEN STATE
-  const [screen, setScreen] = useState('home');
+  const [screen, setScreen] = useState('welcome');
+
+  // CURRENT USER
+  const [userName, setUserName] = useState('Farmer');
+  const [userPhone, setUserPhone] = useState('');
+
+  // FARMER PROFILE DETAILS
+  const [profileImage, setProfileImage] = useState(null);
+  const [farmLocation, setFarmLocation] = useState('');
+  const [cropsGrown, setCropsGrown] = useState([]);
+
+  // OTP DETAILS
+  const [otpDetails, setOtpDetails] = useState(null);
+  const [otpConfirmation, setOtpConfirmation] = useState(null);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   // CROP AND PHOTO STATE
   const [selectedCrop, setSelectedCrop] = useState(null);
@@ -68,6 +98,9 @@ export default function App() {
   const [predictionConfidence, setPredictionConfidence] = useState(null);
   const [isPredicting, setIsPredicting] = useState(false);
 
+  // SELECTED HISTORY SCAN
+  const [selectedHistoryScan, setSelectedHistoryScan] = useState(null);
+
   // HISTORY STATE
   const {
     history,
@@ -82,6 +115,156 @@ export default function App() {
     ? diseaseGuidance[predictedClass] || null
     : null;
 
+  // SEND FIREBASE OTP
+  async function handleGetOtp(details) {
+    if (isSendingOtp) return;
+
+    setIsSendingOtp(true);
+
+    try {
+      const confirmation = await sendPhoneOtp(details.phone);
+
+      setOtpDetails(details);
+      setOtpConfirmation(confirmation);
+
+      setScreen('otp');
+
+      Alert.alert(
+        'OTP Sent',
+        `A verification code has been sent to ${details.phone}.`
+      );
+
+    } catch (error) {
+      console.error('OTP sending error:', error);
+
+      Alert.alert(
+        'Unable to send OTP',
+        error.message || 'Please try again.'
+      );
+
+    } finally {
+      setIsSendingOtp(false);
+    }
+  }
+
+  // VERIFY FIREBASE OTP
+  async function handleVerifyOtp(code) {
+    if (isVerifyingOtp) return;
+
+    if (!otpConfirmation) {
+      Alert.alert(
+        'OTP Session Expired',
+        'Please request a new OTP.'
+      );
+
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+
+    try {
+      // VERIFY OTP WITH FIREBASE
+      const { user, idToken } = await verifyPhoneOtp(
+        otpConfirmation,
+        code
+      );
+
+      console.log(
+        'Firebase user verified:',
+        user.uid
+      );
+
+      // REGISTRATION FLOW
+      if (otpDetails?.flow === 'register') {
+
+        const registeredUser = await registerUserOnBackend(
+          otpDetails.fullName,
+          idToken
+        );
+
+        console.log(
+          'CropSaathi registration successful:',
+          registeredUser.id
+        );
+
+        setUserName(
+          registeredUser.fullName || otpDetails.fullName || 'Farmer'
+        );
+
+        setUserPhone(otpDetails.phone || '');
+
+        setOtpConfirmation(null);
+        setOtpDetails(null);
+
+        Alert.alert(
+          'Registration Successful',
+          'Welcome to CropSaathi!',
+          [
+            {
+              text: 'Continue',
+              onPress: () => setScreen('home')
+            }
+          ]
+        );
+
+        return;
+      }
+
+      // LOGIN FLOW
+      if (otpDetails?.flow === 'login') {
+
+        const loggedInUser = await loginUserOnBackend(idToken);
+
+        console.log(
+          'CropSaathi login successful:',
+          loggedInUser.id
+        );
+
+        setUserName(
+          loggedInUser.fullName || 'Farmer'
+        );
+
+        setUserPhone(otpDetails.phone || '');
+
+        setOtpConfirmation(null);
+        setOtpDetails(null);
+
+        Alert.alert(
+          'Login Successful',
+          `Welcome back, ${loggedInUser.fullName}!`,
+          [
+            {
+              text: 'Continue',
+              onPress: () => setScreen('home')
+            }
+          ]
+        );
+
+        return;
+      }
+
+      throw new Error('Invalid authentication flow.');
+
+    } catch (error) {
+      console.error('OTP verification error:', error);
+
+      Alert.alert(
+        'Verification Failed',
+        error.message || 'Unable to verify OTP. Please try again.'
+      );
+
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  }
+
+  // RESEND FIREBASE OTP
+  async function handleResendOtp() {
+    if (!otpDetails) return;
+
+    await handleGetOtp(otpDetails);
+  }
+
   // SELECT CROP
   function continueToPhoto() {
     if (!selectedCrop) {
@@ -89,9 +272,11 @@ export default function App() {
         'Select a crop',
         'Please select your crop first.'
       );
+
       return;
     }
 
+    setSelectedHistoryScan(null);
     setPhoto(null);
     setPredictedClass(null);
     setPredictionConfidence(null);
@@ -107,6 +292,7 @@ export default function App() {
         setPhoto(imageUri);
         setScreen('preview');
       }
+
     } catch (error) {
       console.error('Camera error:', error);
 
@@ -126,6 +312,7 @@ export default function App() {
         setPhoto(imageUri);
         setScreen('preview');
       }
+
     } catch (error) {
       console.error('Gallery error:', error);
 
@@ -145,6 +332,7 @@ export default function App() {
         'Photo missing',
         'Please select a photo first.'
       );
+
       return;
     }
 
@@ -153,6 +341,7 @@ export default function App() {
         'AI model not ready',
         modelError || 'Please wait for the AI model to load.'
       );
+
       return;
     }
 
@@ -169,13 +358,13 @@ export default function App() {
           'Photo quality problem',
           prediction.message
         );
+
         return;
       }
 
       const predictedLabel = prediction.predictedLabel;
       const confidence = prediction.confidence;
 
-      // CONFIDENCE CHECK
       if (confidence <= 60) {
         setPredictedClass(null);
         setPredictionConfidence(null);
@@ -188,7 +377,6 @@ export default function App() {
         return;
       }
 
-      // CROP MATCH CHECK
       const predictedCrop = predictedLabel.split('_')[0];
 
       if (
@@ -203,7 +391,6 @@ export default function App() {
         return;
       }
 
-      // DISEASE GUIDANCE
       const guidance = diseaseGuidance[predictedLabel];
 
       if (!guidance) {
@@ -215,7 +402,6 @@ export default function App() {
       setPredictedClass(predictedLabel);
       setPredictionConfidence(confidence);
 
-      // CREATE SCAN RECORD
       const newScan = {
         id: Date.now().toString(),
         crop: selectedCrop,
@@ -223,9 +409,13 @@ export default function App() {
         predictedClass: predictedLabel,
         confidence,
         date: new Date().toLocaleDateString(),
+        photo: photo,
+        symptoms: guidance.symptoms,
+        cause: guidance.cause,
+        prevention: guidance.prevention,
+        action: guidance.action,
       };
 
-      // SAVE TO BACKEND
       const backendScanId = await saveScanToBackend(newScan);
 
       const savedScan = {
@@ -233,7 +423,6 @@ export default function App() {
         backendId: backendScanId,
       };
 
-      // SAVE TO LOCAL HISTORY
       const updatedHistory = [
         savedScan,
         ...history,
@@ -242,6 +431,9 @@ export default function App() {
       await saveScanHistory(updatedHistory);
 
       setHistory(updatedHistory);
+
+      // Ensure the result belongs to the new AI scan
+      setSelectedHistoryScan(null);
 
       setScreen('result');
 
@@ -258,13 +450,37 @@ export default function App() {
         'Prediction failed',
         error.message || 'Unable to analyse this leaf image.'
       );
+
     } finally {
       setIsPredicting(false);
     }
   }
 
+  // OPEN SAVED HISTORY SCAN
+  function openHistoryScan(item) {
+    setSelectedHistoryScan(item);
+    setScreen('result');
+  }
+
+  // SAVE UPDATED FARMER PROFILE
+  function handleSaveProfile(profileData) {
+    setUserName(profileData.userName);
+    setUserPhone(profileData.userPhone);
+    setProfileImage(profileData.profileImage);
+    setFarmLocation(profileData.farmLocation);
+    setCropsGrown(profileData.cropsGrown);
+
+    setScreen('profile');
+
+    Alert.alert(
+      'Profile Updated',
+      'Your profile details have been saved successfully.'
+    );
+  }
+
   // START NEW SCAN
   function startNewScan() {
+    setSelectedHistoryScan(null);
     setPhoto(null);
     setSelectedCrop(null);
     setPredictedClass(null);
@@ -273,57 +489,130 @@ export default function App() {
   }
 
   // REUSABLE COMPONENT WRAPPERS
-  const HeaderComponent = () => (
-    <Header styles={styles} />
-  );
+  const HeaderComponent = () => <Header />;
 
   const PrimaryButtonComponent = (props) => (
-    <PrimaryButton {...props} styles={styles} />
+    <PrimaryButton {...props} />
   );
 
   const SecondaryButtonComponent = (props) => (
-    <SecondaryButton {...props} styles={styles} />
+    <SecondaryButton {...props} />
   );
 
   const BackButtonComponent = (props) => (
-    <BackButton {...props} styles={styles} />
+    <BackButton {...props} />
   );
 
   const TipComponent = (props) => (
-    <Tip {...props} styles={styles} />
+    <Tip {...props} />
   );
+
+  // WELCOME SCREEN
+  if (screen === 'welcome') {
+    return (
+      <WelcomeScreen
+        onContinue={() => setScreen('register')}
+      />
+    );
+  }
+
+  // REGISTRATION SCREEN
+  if (screen === 'register') {
+    return (
+      <RegistrationScreen
+        setScreen={setScreen}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
+        PrimaryButton={PrimaryButtonComponent}
+        SecondaryButton={SecondaryButtonComponent}
+        onGetOtp={handleGetOtp}
+      />
+    );
+  }
+
+  // LOGIN SCREEN
+  if (screen === 'login') {
+    return (
+      <LoginScreen
+        setScreen={setScreen}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
+        PrimaryButton={PrimaryButtonComponent}
+        onGetOtp={handleGetOtp}
+      />
+    );
+  }
+
+  // OTP VERIFICATION SCREEN
+  if (screen === 'otp') {
+    return (
+      <OtpVerificationScreen
+        setScreen={setScreen}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
+        PrimaryButton={PrimaryButtonComponent}
+        otpDetails={otpDetails}
+        onVerifyOtp={handleVerifyOtp}
+        onResendOtp={handleResendOtp}
+        isVerifyingOtp={isVerifyingOtp}
+        isSendingOtp={isSendingOtp}
+      />
+    );
+  }
 
   // HOME SCREEN
   if (screen === 'home') {
     return (
       <HomeScreen
+        userName={userName}
+        history={history}
+        setScreen={setScreen}
+        Header={HeaderComponent}
+      />
+    );
+  }
+
+  // SELECT CROP SCREEN
+  if (screen === 'selectCrop') {
+    return (
+      <SelectCropScreen
         crops={crops}
         selectedCrop={selectedCrop}
         setSelectedCrop={setSelectedCrop}
         continueToPhoto={continueToPhoto}
         setScreen={setScreen}
-        styles={styles}
         Header={HeaderComponent}
         PrimaryButton={PrimaryButtonComponent}
+        Tip={TipComponent}
+        BackButton={BackButtonComponent}
+      />
+    );
+  }
+
+  // SCAN SCREEN
+  if (screen === 'photo') {
+    return (
+      <ScanScreen
+        setScreen={setScreen}
+        openCamera={openCamera}
+        openGallery={openGallery}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
         Tip={TipComponent}
       />
     );
   }
 
-  // PHOTO AND PREVIEW SCREENS
-  if (screen === 'photo' || screen === 'preview') {
+  // REVIEW PHOTO SCREEN
+  if (screen === 'preview') {
     return (
-      <ScanScreen
-        screen={screen}
-        selectedCrop={selectedCrop}
+      <ReviewPhotoScreen
         photo={photo}
+        selectedCrop={selectedCrop}
         setScreen={setScreen}
-        openCamera={openCamera}
-        openGallery={openGallery}
         isPredicting={isPredicting}
         detectDisease={detectDisease}
         modelSession={modelSession}
-        styles={styles}
         Header={HeaderComponent}
         PrimaryButton={PrimaryButtonComponent}
         SecondaryButton={SecondaryButtonComponent}
@@ -335,15 +624,42 @@ export default function App() {
 
   // RESULT SCREEN
   if (screen === 'result') {
+
+    const historyGuidance = selectedHistoryScan
+      ? {
+        name: selectedHistoryScan.disease,
+        symptoms: selectedHistoryScan.symptoms,
+        cause: selectedHistoryScan.cause,
+        prevention: selectedHistoryScan.prevention,
+        action: selectedHistoryScan.action,
+      }
+      : currentDiseaseGuidance;
+
     return (
       <ResultScreen
-        photo={photo}
-        selectedCrop={selectedCrop}
+        photo={
+          selectedHistoryScan
+            ? selectedHistoryScan.photo
+            : photo
+        }
+        selectedCrop={
+          selectedHistoryScan
+            ? selectedHistoryScan.crop
+            : selectedCrop
+        }
         setScreen={setScreen}
-        currentDiseaseGuidance={currentDiseaseGuidance}
-        predictionConfidence={predictionConfidence}
+        currentDiseaseGuidance={historyGuidance}
+        predictionConfidence={
+          selectedHistoryScan
+            ? selectedHistoryScan.confidence
+            : predictionConfidence
+        }
         startNewScan={startNewScan}
-        styles={styles}
+        isHistoryResult={!!selectedHistoryScan}
+        onBack={() => {
+          setSelectedHistoryScan(null);
+          setScreen('history');
+        }}
         Header={HeaderComponent}
         BackButton={BackButtonComponent}
         PrimaryButton={PrimaryButtonComponent}
@@ -359,16 +675,56 @@ export default function App() {
         setScreen={setScreen}
         historyLoaded={historyLoaded}
         history={history}
-        startNewScan={startNewScan}
         onDeleteScan={handleDeleteScan}
         onClearHistory={handleClearHistory}
-        styles={styles}
+        onOpenScan={openHistoryScan}
         Header={HeaderComponent}
         BackButton={BackButtonComponent}
-        PrimaryButton={PrimaryButtonComponent}
       />
     );
   }
 
+  // MY PROFILE SCREEN
+  if (screen === 'profile') {
+    return (
+      <MyProfileScreen
+        userName={userName}
+        userPhone={userPhone}
+        profileImage={profileImage}
+        farmLocation={farmLocation}
+        cropsGrown={cropsGrown}
+        setScreen={setScreen}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
+        onLogout={() => {
+          setSelectedHistoryScan(null);
+          setUserName('Farmer');
+          setUserPhone('');
+          setScreen('welcome');
+        }}
+      />
+    );
+  }
+
+  // EDIT PROFILE SCREEN
+  if (screen === 'editProfile') {
+    return (
+      <EditProfileScreen
+        userName={userName}
+        userPhone={userPhone}
+        profileImage={profileImage}
+        farmLocation={farmLocation}
+        cropsGrown={cropsGrown}
+        setScreen={setScreen}
+        Header={HeaderComponent}
+        BackButton={BackButtonComponent}
+        onSave={handleSaveProfile}
+      />
+    );
+  }
+
+
+
   return null;
 }
+

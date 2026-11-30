@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "271303250034",
+    "project_id": "cropsaathi-a58df",
+    "storage_bucket": "cropsaathi-a58df.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:271303250034:android:73627a364c2252ae0c72eb",
+        "android_client_info": {
+          "package_name": "com.murshid_gulam.CropSaathi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKkY-RYb3yCEVpRt5NsFpYIpskPSm2mk4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

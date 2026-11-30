@@ -1,20 +1,34 @@
-
 const express = require('express');
 const cors = require('cors');
 const Database = require('better-sqlite3');
 require('dotenv').config();
 
+// Database configuration
+const { connectDB, getDB } = require('./config/database');
+
+// Firebase configuration
+const { initializeFirebaseAdmin } = require('./config/firebaseAdmin');
+const { getAuth } = require('firebase-admin/auth');
+
+// Authentication modules
+const createAuthMiddleware = require('./middleware/authMiddleware');
+const createUserModel = require('./models/userModel');
+const createAuthService = require('./services/authService');
+const createAuthController = require('./controllers/authController');
+const createAuthRoutes = require('./routes/authRoutes');
+
+// API documentation
 const swaggerUi = require('swagger-ui-express');
 const swaggerJsdoc = require('swagger-jsdoc');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// MIDDLEWARE
+// GLOBAL MIDDLEWARE
 app.use(cors());
 app.use(express.json());
 
-// CREATE SQLITE DATABASE
+// SQLITE DATABASE
 const db = new Database('cropsaathi.db');
 
 db.pragma('journal_mode = WAL');
@@ -31,14 +45,14 @@ db.exec(`
   )
 `);
 
-// SWAGGER API DOCUMENTATION
+// SWAGGER DOCUMENTATION
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
       title: 'CropSaathi API',
       version: '1.0.0',
-      description: 'API documentation for the CropSaathi plant disease detection application.'
+      description: 'API documentation for CropSaathi.'
     },
     servers: [
       {
@@ -52,12 +66,32 @@ const swaggerOptions = {
           summary: 'Check backend health',
           responses: {
             200: {
-              description: 'Backend is running successfully'
+              description: 'Backend is running'
             }
           }
         }
       },
-
+      '/api/auth/register': {
+        post: {
+          summary: 'Register a new user',
+          security: [
+            {
+              bearerAuth: []
+            }
+          ],
+          responses: {
+            201: {
+              description: 'Registration successful'
+            },
+            401: {
+              description: 'Authentication required'
+            },
+            409: {
+              description: 'User already registered'
+            }
+          }
+        }
+      },
       '/api/scans': {
         get: {
           summary: 'Get all saved scan records',
@@ -67,45 +101,8 @@ const swaggerOptions = {
             }
           }
         },
-
         post: {
           summary: 'Save a completed disease scan',
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  required: [
-                    'crop',
-                    'disease',
-                    'predictedClass',
-                    'confidence'
-                  ],
-                  properties: {
-                    crop: {
-                      type: 'string',
-                      enum: ['Tomato', 'Potato', 'Maize', 'Rice']
-                    },
-                    disease: {
-                      type: 'string'
-                    },
-                    predictedClass: {
-                      type: 'string'
-                    },
-                    confidence: {
-                      type: 'number',
-                      minimum: 60.01,
-                      maximum: 100
-                    },
-                    date: {
-                      type: 'string'
-                    }
-                  }
-                }
-              }
-            }
-          },
           responses: {
             201: {
               description: 'Scan saved successfully'
@@ -115,20 +112,15 @@ const swaggerOptions = {
             }
           }
         },
-
         delete: {
           summary: 'Delete all saved scan records',
           responses: {
             200: {
-              description: 'All scan records deleted successfully'
-            },
-            500: {
-              description: 'Unable to clear scan history'
+              description: 'All scan records deleted'
             }
           }
         }
       },
-
       '/api/scans/{id}': {
         delete: {
           summary: 'Delete one scan record',
@@ -146,9 +138,6 @@ const swaggerOptions = {
             200: {
               description: 'Scan deleted successfully'
             },
-            400: {
-              description: 'Invalid scan ID'
-            },
             404: {
               description: 'Scan not found'
             }
@@ -164,16 +153,16 @@ const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-// HEALTH CHECK API
+// HEALTH CHECK
 app.get('/api/health', (req, res) => {
   res.json({
     success: true,
     message: 'CropSaathi backend is running!',
-    database: 'Connected'
+    database: 'SQLite'
   });
 });
 
-// SAVE A COMPLETED SCAN
+// SAVE SCAN
 app.post('/api/scans', (req, res) => {
   try {
     const {
@@ -238,7 +227,7 @@ app.post('/api/scans', (req, res) => {
     });
 
   } catch (error) {
-    console.error('Save scan error:', error);
+    console.error('Save scan error:', error.message);
 
     res.status(500).json({
       success: false,
@@ -247,7 +236,7 @@ app.post('/api/scans', (req, res) => {
   }
 });
 
-// GET ALL SCAN RECORDS
+// GET ALL SCANS
 app.get('/api/scans', (req, res) => {
   try {
     const scans = db.prepare(`
@@ -261,7 +250,7 @@ app.get('/api/scans', (req, res) => {
     });
 
   } catch (error) {
-    console.error('Fetch scans error:', error);
+    console.error('Fetch scans error:', error.message);
 
     res.status(500).json({
       success: false,
@@ -270,7 +259,7 @@ app.get('/api/scans', (req, res) => {
   }
 });
 
-// DELETE ONE SCAN FROM SQLITE
+// DELETE ONE SCAN
 app.delete('/api/scans/:id', (req, res) => {
   try {
     const scanId = Number(req.params.id);
@@ -299,7 +288,7 @@ app.delete('/api/scans/:id', (req, res) => {
     });
 
   } catch (error) {
-    console.error('Delete scan error:', error);
+    console.error('Delete scan error:', error.message);
 
     res.status(500).json({
       success: false,
@@ -308,15 +297,11 @@ app.delete('/api/scans/:id', (req, res) => {
   }
 });
 
-// DELETE ALL SCANS FROM SQLITE
+// DELETE ALL SCANS
 app.delete('/api/scans', (req, res) => {
   try {
     const deleteAllScans = db.transaction(() => {
-      const result = db.prepare(
-        'DELETE FROM scans'
-      ).run();
-
-      return result.changes;
+      return db.prepare('DELETE FROM scans').run().changes;
     });
 
     const deletedCount = deleteAllScans();
@@ -328,7 +313,7 @@ app.delete('/api/scans', (req, res) => {
     });
 
   } catch (error) {
-    console.error('Clear all scans error:', error);
+    console.error('Clear scans error:', error.message);
 
     res.status(500).json({
       success: false,
@@ -337,13 +322,93 @@ app.delete('/api/scans', (req, res) => {
   }
 });
 
-
-
 // START SERVER
-app.listen(PORT, '0.0.0.0', () => {
-  console.log('================================');
-  console.log(' CropSaathi Backend Started');
-  console.log(` Port: ${PORT}`);
-  console.log(' Database: SQLite');
-  console.log('================================');
-});
+async function startServer() {
+  let mongoConnected = false;
+  let firebaseReady = false;
+
+  // INITIALIZE FIREBASE
+  try {
+    const firebaseApp = initializeFirebaseAdmin();
+    const firebaseAuth = getAuth(firebaseApp);
+
+    app.locals.requireAuth = createAuthMiddleware(
+      (idToken) => firebaseAuth.verifyIdToken(idToken)
+    );
+
+    firebaseReady = true;
+
+    console.log('Firebase Authentication Ready!');
+
+  } catch (error) {
+    console.error(
+      'Firebase initialization error:',
+      error.message
+    );
+  }
+
+  // CONNECT MONGODB
+  try {
+    await connectDB();
+
+    mongoConnected = true;
+
+    const database = getDB();
+
+    const userModel = createUserModel(database);
+
+    await userModel.createIndexes();
+
+    console.log('MongoDB User Indexes Ready!');
+
+    // INITIALIZE AUTH SERVICE
+    const authService = createAuthService(userModel);
+
+    // INITIALIZE AUTH CONTROLLER
+    const authController = createAuthController(authService);
+
+    // REGISTER AUTH ROUTES ONLY WHEN BOTH SERVICES ARE READY
+    if (firebaseReady) {
+      app.use(
+        '/api/auth',
+        createAuthRoutes({
+          authController,
+          requireAuth: app.locals.requireAuth
+        })
+      );
+    }
+
+  } catch (error) {
+    console.error(
+      'MongoDB initialization error:',
+      error.message
+    );
+  }
+
+  // AUTH SERVICE UNAVAILABLE FALLBACK
+  if (!mongoConnected || !firebaseReady) {
+    app.use('/api/auth', (req, res) => {
+      res.status(503).json({
+        success: false,
+        message: 'Authentication service is currently unavailable.'
+      });
+    });
+  }
+
+  // START EXPRESS SERVER
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log('================================');
+    console.log(' CropSaathi Backend Started');
+    console.log(` Port: ${PORT}`);
+    console.log(' Database: SQLite');
+    console.log(
+      ` MongoDB: ${mongoConnected ? 'Connected' : 'Unavailable'}`
+    );
+    console.log(
+      ` Firebase Admin: ${firebaseReady ? 'Ready' : 'Unavailable'}`
+    );
+    console.log('================================');
+  });
+}
+
+startServer();

@@ -1,4 +1,3 @@
-
 import React from 'react';
 
 import {
@@ -10,21 +9,25 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
+
+import { Ionicons } from '@expo/vector-icons';
+
+import styles from '../styles/screens/historyStyles';
+import BottomNavigation from '../components/BottomNavigation';
 
 export default function HistoryScreen({
   setScreen,
   historyLoaded,
   history,
-  startNewScan,
   onDeleteScan,
   onClearHistory,
-  styles,
+  onOpenScan,
   Header,
   BackButton,
-  PrimaryButton,
 }) {
-  // Confirm before deleting one scan
+
   const confirmDelete = (scanId) => {
     Alert.alert(
       'Delete Scan?',
@@ -43,7 +46,6 @@ export default function HistoryScreen({
     );
   };
 
-  // Confirm before deleting all scans
   const confirmClearAll = () => {
     Alert.alert(
       'Clear All History?',
@@ -62,118 +64,200 @@ export default function HistoryScreen({
     );
   };
 
+  const handleTabPress = (tab) => {
+    if (tab === 'home') {
+      setScreen('home');
+    } else if (tab === 'scan') {
+      setScreen('selectCrop');
+    } else if (tab === 'history') {
+      setScreen('history');
+    } else if (tab === 'profile') {
+      Alert.alert('Coming Soon', 'Profile screen will be available soon.');
+    }
+  };
+
+  const getScanImage = (item) => {
+    return item.photo || item.photoUri || item.image || item.uri;
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
 
-      <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.headerContainer}>
         <Header />
+      </View>
 
-        <BackButton
-          title="← Back to Home"
-          onPress={() => setScreen('home')}
-        />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
 
-        <Text style={styles.heading}>
-          Scan History
-        </Text>
+        <View style={styles.titleContainer}>
 
-        <Text style={styles.subtitle}>
-          Your previous photo scans.
+          {BackButton && (
+            <View style={styles.backContainer}>
+              <BackButton onPress={() => setScreen('home')} />
+            </View>
+          )}
+
+          <Text style={styles.heading}>
+            Scan History
+          </Text>
+
+          <Text style={styles.subtitle}>
+            Your crop care journey, in one place.
+          </Text>
+
+        </View>
+
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>
+            {historyLoaded
+              ? `${history.length} scans saved`
+              : 'Loading scans...'}
+          </Text>
+
+          <Text style={styles.summaryDescription}>
+            Every check is a step toward healthier crops.
+          </Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>
+          RECENT SCANS
         </Text>
 
         {!historyLoaded ? (
-          <View style={styles.card}>
-            <ActivityIndicator size="large" color="#347B43" />
+
+          <View style={styles.emptyCard}>
+            <ActivityIndicator size="large" color="#287A49" />
 
             <Text style={styles.description}>
               Loading your saved scans...
             </Text>
           </View>
-        ) : history.length === 0 ? (
-          <View style={styles.card}>
-            <Text style={styles.leaf}>📋</Text>
 
-            <Text style={styles.cardTitle}>
+        ) : history.length === 0 ? (
+
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>📋</Text>
+
+            <Text style={styles.emptyTitle}>
               No scans yet
             </Text>
 
             <Text style={styles.description}>
-              Your scans will appear here after you
-              complete a photo analysis.
+              Your scans will appear here after you complete a photo analysis.
             </Text>
           </View>
+
         ) : (
-          <>
-            {history.map(item => (
+
+          history.map((item) => {
+
+            const imageUri = getScanImage(item);
+
+            return (
               <View style={styles.historyCard} key={item.id}>
-                <Text style={styles.cardTitle}>
-                  {item.crop}
-                </Text>
 
-                <Text style={styles.description}>
-                  {item.disease}
-                </Text>
+                <View style={styles.scanImageContainer}>
+                  {imageUri ? (
+                    <Image
+                      source={{ uri: imageUri }}
+                      style={styles.scanImage}
+                    />
+                  ) : (
+                    <View style={styles.imagePlaceholder}>
+                      <Text style={styles.placeholderEmoji}>🌱</Text>
+                    </View>
+                  )}
+                </View>
 
-                {item.confidence !== undefined && (
-                  <Text style={styles.historyConfidence}>
-                    Confidence: {item.confidence}%
+                <View style={styles.scanDetails}>
+
+                  <Text style={styles.cropName}>
+                    {item.crop}
                   </Text>
-                )}
 
-                <Text style={styles.date}>
-                  {item.date}
-                </Text>
+                  <Text style={styles.diseaseName}>
+                    {item.disease}
+                  </Text>
 
+                  {item.confidence !== undefined && (
+                    <Text style={styles.historyConfidence}>
+                      Confidence: {item.confidence}%
+                    </Text>
+                  )}
+
+                  <Text style={styles.date}>
+                    {item.date}
+                  </Text>
+
+                </View>
+
+                {/* Open this scan's full result */}
                 <TouchableOpacity
-                  onPress={() => confirmDelete(item.id)}
-                  style={{
-                    backgroundColor: '#FDECEC',
-                    padding: 10,
-                    borderRadius: 8,
-                    marginTop: 12,
-                    alignItems: 'center',
-                  }}
+                  style={styles.arrowButton}
+                  onPress={() => onOpenScan(item)}
+                  activeOpacity={0.7}
                 >
-                  <Text
-                    style={{
-                      color: '#C62828',
-                      fontWeight: 'bold',
-                    }}
-                  >
-                    🗑 Delete This Scan
+                  <Ionicons
+                    name="chevron-forward"
+                    size={22}
+                    color="#657568"
+                  />
+                </TouchableOpacity>
+
+                {/* Delete this scan */}
+                <TouchableOpacity
+                  style={styles.deleteAction}
+                  onPress={() => confirmDelete(item.id)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color="#B94A42"
+                  />
+
+                  <Text style={styles.deleteActionText}>
+                    Delete This Scan
                   </Text>
                 </TouchableOpacity>
-              </View>
-            ))}
 
-            <TouchableOpacity
-              onPress={confirmClearAll}
-              style={{
-                backgroundColor: '#C62828',
-                padding: 14,
-                borderRadius: 10,
-                marginVertical: 12,
-                alignItems: 'center',
-              }}
-            >
-              <Text
-                style={{
-                  color: '#FFFFFF',
-                  fontWeight: 'bold',
-                }}
-              >
-                Clear All History
-              </Text>
-            </TouchableOpacity>
-          </>
+              </View>
+            );
+          })
+
         )}
 
-        <PrimaryButton
-          title="Start New Scan"
-          onPress={startNewScan}
-        />
+        {historyLoaded && history.length > 0 && (
+          <TouchableOpacity
+            style={styles.clearButton}
+            onPress={confirmClearAll}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name="trash-bin-outline"
+              size={17}
+              color="#FFFFFF"
+              style={styles.clearIcon}
+            />
+
+            <Text style={styles.clearButtonText}>
+              Clear All History
+            </Text>
+          </TouchableOpacity>
+        )}
+
       </ScrollView>
+
+      <BottomNavigation
+        activeTab="history"
+        onTabPress={handleTabPress}
+      />
+
     </SafeAreaView>
   );
 }

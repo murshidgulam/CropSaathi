@@ -1,8 +1,9 @@
-
 import React from 'react';
 import { View, Text } from 'react-native';
 
-export default function Tip({ title, message, styles }) {
+import styles from '../styles/components/tipStyles';
+
+export default function Tip({ title, message }) {
   return (
     <View style={styles.tip}>
       <Text style={styles.tipEmoji}>💡</Text>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "CropSaathi",
     "slug": "CropSaathi",
-    "scheme":"cropsaathi",
+    "scheme": "cropsaathi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,13 +11,14 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.murshid_gulam.CropSaathi",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "package": "com.murshid_gulam.CropSaathi"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,6 +27,11 @@
       "eas": {
         "projectId": "35aae2bf-a19d-459b-97aa-01756c5ce5db"
       }
-    }
+    },
+    "plugins": [
+      "expo-splash-screen",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth"
+    ]
   }
 }

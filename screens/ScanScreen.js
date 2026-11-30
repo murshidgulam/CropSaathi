@@ -1,157 +1,134 @@
-
 import React from 'react';
 
 import {
   SafeAreaView,
-  ScrollView,
   View,
   Text,
-  Image,
   StatusBar,
-  ActivityIndicator,
+  Pressable,
+  Alert,
 } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import styles from '../styles/screens/scanStyles';
+import BottomNavigation from '../components/BottomNavigation';
+
 export default function ScanScreen({
-  screen,
-  selectedCrop,
-  photo,
   setScreen,
   openCamera,
   openGallery,
-  isPredicting,
-  detectDisease,
-  modelSession,
-  styles,
   Header,
-  PrimaryButton,
-  SecondaryButton,
   BackButton,
   Tip,
 }) {
-  // PHOTO UPLOAD SCREEN
-  if (screen === 'photo') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <StatusBar barStyle="dark-content" />
+  function handleTabPress(tab) {
+    if (tab === 'home') setScreen('home');
+    if (tab === 'scan') setScreen('selectCrop');
+    if (tab === 'history') setScreen('history');
 
-        <ScrollView contentContainerStyle={styles.container}>
-          <Header />
-
-          <BackButton onPress={() => setScreen('home')} />
-
-          <Text style={styles.heading}>
-            Add leaf photo
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Selected crop: {selectedCrop}
-          </Text>
-
-          <View style={styles.card}>
-            <Text style={styles.leaf}>📸</Text>
-
-            <Text style={styles.cardTitle}>
-              Choose your photo
-            </Text>
-
-            <Text style={styles.description}>
-              Take a new picture or select an existing leaf photo.
-            </Text>
-
-            <PrimaryButton
-              title="📷 Open Camera"
-              onPress={openCamera}
-            />
-
-            <SecondaryButton
-              title="🖼 Choose from Gallery"
-              onPress={openGallery}
-            />
-          </View>
-
-          <Tip
-            title="Photo tip"
-            message="Keep the leaf in focus and use natural daylight."
-          />
-        </ScrollView>
-      </SafeAreaView>
-    );
+    if (tab === 'profile') {
+      Alert.alert('Coming Soon', 'Profile screen is coming soon!');
+    }
   }
 
-  // PHOTO PREVIEW SCREEN
-  if (screen === 'preview') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <StatusBar barStyle="dark-content" />
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
 
-        <ScrollView contentContainerStyle={styles.container}>
-          <Header />
+      <View style={styles.headerContainer}>
+        <Header />
+      </View>
 
-          <BackButton onPress={() => setScreen('photo')} />
+      <View style={styles.content}>
 
-          <Text style={styles.heading}>
-            Review your photo
-          </Text>
+        <View style={styles.backContainer}>
+          <BackButton onPress={() => setScreen('selectCrop')} />
+        </View>
 
-          <Text style={styles.subtitle}>
-            Crop selected: {selectedCrop}
-          </Text>
+        <Text style={styles.heading}>
+          Detect crop disease
+        </Text>
 
-          <View style={styles.card}>
-            {photo && (
-              <Image
-                source={{ uri: photo }}
-                style={styles.previewImage}
-              />
-            )}
+        <Text style={styles.subtitle}>
+          Start with one clear photo of a leaf.
+        </Text>
 
-            <Text style={styles.cardTitle}>
-              Photo ready!
-            </Text>
-
-            <Text style={styles.description}>
-              Check that the leaf is clearly visible.
-            </Text>
-
-            {isPredicting ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator
-                  size="large"
-                  color="#347B43"
-                />
-
-                <Text style={styles.loadingText}>
-                  Analysing your leaf photo...
-                </Text>
-              </View>
-            ) : (
-              <PrimaryButton
-                title="Continue to Disease Check →"
-                onPress={detectDisease}
-                disabled={!modelSession}
-              />
-            )}
-
-            {!modelSession && (
-              <Text style={styles.loadingText}>
-                Waiting for the AI model to load...
-              </Text>
-            )}
-
-            <SecondaryButton
-              title="Choose another photo"
-              onPress={() => setScreen('photo')}
-            />
-          </View>
-
-          <Tip
-            title="Before continuing"
-            message="Make sure your photo is clear and the affected leaf is visible."
+        {/* PHOTO SELECTION AREA */}
+        <Pressable
+          style={styles.uploadArea}
+          onPress={openGallery}
+        >
+          <Ionicons
+            name="leaf-outline"
+            size={68}
+            color="#25834F"
+            style={styles.leafIcon}
           />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
 
-  return null;
+          <Text style={styles.uploadTitle}>
+            Add a leaf photo
+          </Text>
+
+          <Text style={styles.uploadDescription}>
+            Take a photo or choose one
+            {'\n'}
+            from your gallery.
+          </Text>
+        </Pressable>
+
+        {/* CAMERA BUTTON */}
+        <Pressable
+          style={styles.cameraButton}
+          onPress={openCamera}
+        >
+          <Ionicons
+            name="camera-outline"
+            size={27}
+            color="#FFFFFF"
+            style={styles.buttonIcon}
+          />
+
+          <Text style={styles.cameraButtonText}>
+            Take photo
+          </Text>
+        </Pressable>
+
+        {/* GALLERY BUTTON */}
+        <Pressable
+          style={styles.galleryButton}
+          onPress={openGallery}
+        >
+          <Ionicons
+            name="images-outline"
+            size={27}
+            color="#25834F"
+            style={styles.buttonIcon}
+          />
+
+          <Text style={styles.galleryButtonText}>
+            Upload from gallery
+          </Text>
+        </Pressable>
+
+        {/* ORIGINAL GUIDANCE CARD */}
+        <View style={styles.tipContainer}>
+          <Tip
+            title="For the clearest result"
+            message="Use daylight. Keep one leaf in focus and include the affected area."
+          />
+        </View>
+
+      </View>
+
+      {/* FIXED BOTTOM NAVIGATION */}
+      <View style={styles.footer}>
+        <BottomNavigation
+          activeTab="scan"
+          onTabPress={handleTabPress}
+        />
+      </View>
+
+    </SafeAreaView>
+  );
 }

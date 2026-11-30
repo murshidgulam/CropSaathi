@@ -1,7 +1,6 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
+# Dependencies
 node_modules/
+backend/node_modules/
 
 # Expo
 .expo/
@@ -9,7 +8,7 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native
+# React Native / Native build files
 .kotlin/
 *.orig.*
 *.jks
@@ -18,35 +17,73 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Android build files
+android/
+*.apk
+*.aab
+*.dex
+*.class
+*.hprof
+
+# iOS build files
+ios/
+*.ipa
+
 # Metro
 .metro-health-check*
 
-# debug
+# Debug logs
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
 # macOS
 .DS_Store
-*.pem
+.AppleDouble
+.LSOverride
 
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
-
-# generated native folders
-/ios
-/android
-
-# Backend dependencies
-backend/node_modules/
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE_BIN/
 
 # Environment files
 .env
 .env.*
+!.env.example
 
+# TypeScript
+*.tsbuildinfo
+
+# Backend SQLite database
 backend/cropsaathi.db
 backend/cropsaathi.db-shm
 backend/cropsaathi.db-wal
+
+# Firebase Admin private credentials
+backend/serviceAccountKey.json
+backend/*firebase-adminsdk*.json
+
+# Python cache (if used for model development)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# IDE and editor files
+.vscode/*
+!.vscode/settings.json
+.idea/
+*.suo
+*.user
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# Operating system generated files
+*.cache

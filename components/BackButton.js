@@ -1,11 +1,11 @@
-
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+
+import styles from '../styles/components/backButtonStyles';
 
 export default function BackButton({
   title = '← Back',
   onPress,
-  styles,
 }) {
   return (
     <Pressable

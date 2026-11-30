@@ -1,11 +1,11 @@
-
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+
+import styles from '../styles/components/secondaryButtonStyles';
 
 export default function SecondaryButton({
   title,
   onPress,
-  styles,
 }) {
   return (
     <Pressable

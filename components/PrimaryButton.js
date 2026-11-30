@@ -1,12 +1,12 @@
-
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+
+import styles from '../styles/components/primaryButtonStyles';
 
 export default function PrimaryButton({
   title,
   onPress,
   disabled = false,
-  styles,
 }) {
   return (
     <Pressable

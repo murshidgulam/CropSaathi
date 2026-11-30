@@ -1,4 +1,3 @@
-
 import React from 'react';
 
 import {
@@ -8,7 +7,11 @@ import {
   Text,
   Image,
   StatusBar,
+  Alert,
 } from 'react-native';
+
+import styles from '../styles/screens/resultStyles';
+import BottomNavigation from '../components/BottomNavigation';
 
 export default function ResultScreen({
   photo,
@@ -17,142 +20,218 @@ export default function ResultScreen({
   currentDiseaseGuidance,
   predictionConfidence,
   startNewScan,
-  styles,
+  isHistoryResult = false,
+  onBack,
   Header,
   BackButton,
   PrimaryButton,
-  SecondaryButton,
 }) {
+
+  // HANDLE BOTTOM NAVIGATION
+  function handleTabPress(tab) {
+    if (tab === 'home') {
+      setScreen('home');
+    }
+
+    if (tab === 'scan') {
+      setScreen('selectCrop');
+    }
+
+    if (tab === 'history') {
+      setScreen('history');
+    }
+
+    if (tab === 'profile') {
+      Alert.alert(
+        'Coming Soon',
+        'Profile screen is coming soon!'
+      );
+    }
+  }
+
+  // HANDLE BACK BUTTON
+  function handleBack() {
+    if (isHistoryResult && onBack) {
+      onBack();
+    } else {
+      setScreen('preview');
+    }
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
 
-      <ScrollView contentContainerStyle={styles.container}>
+      {/* HEADER */}
+      <View style={styles.headerContainer}>
         <Header />
+      </View>
 
-        <BackButton
-          title="← Back to photo"
-          onPress={() => setScreen('preview')}
-        />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
 
-        <Text style={styles.heading}>Scan Result</Text>
-
-        <Text style={styles.subtitle}>
-          Your crop photo has been analysed.
-        </Text>
-
-        <View style={styles.card}>
-          {photo && (
-            <Image
-              source={{ uri: photo }}
-              style={styles.previewImage}
-            />
-          )}
-
-          <Text style={styles.resultIcon}>🌱</Text>
-
-          <Text style={styles.cardTitle}>
-            {selectedCrop} leaf scan
-          </Text>
-
-          <Text style={styles.description}>
-            AI analysis result
-          </Text>
-
-          <View style={styles.statusBox}>
-            <Text style={styles.statusTitle}>
-              {currentDiseaseGuidance
-                ? 'AI analysis complete'
-                : 'Prediction unavailable'}
-            </Text>
-
-            <Text style={styles.statusText}>
-              {currentDiseaseGuidance
-                ? 'The model has returned a prediction. Review the guidance below.'
-                : 'No valid prediction is currently available. Please try another photo.'}
-            </Text>
-          </View>
-
-          <Text style={styles.section}>
-            DISEASE PREDICTION
-          </Text>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Prediction</Text>
-            <Text style={styles.infoText}>
-              {currentDiseaseGuidance
-                ? currentDiseaseGuidance.name
-                : 'No disease prediction available.'}
-            </Text>
-          </View>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Confidence</Text>
-            <Text style={styles.infoText}>
-              {predictionConfidence !== null
-                ? `${predictionConfidence}%`
-                : 'Not available.'}
-            </Text>
-          </View>
-
-          <Text style={styles.section}>
-            FARMER GUIDANCE
-          </Text>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Symptoms</Text>
-            <Text style={styles.infoText}>
-              {currentDiseaseGuidance
-                ? currentDiseaseGuidance.symptoms
-                : 'Symptoms will appear here after a valid AI prediction.'}
-            </Text>
-          </View>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Possible cause</Text>
-            <Text style={styles.infoText}>
-              {currentDiseaseGuidance
-                ? currentDiseaseGuidance.cause
-                : 'Disease cause information will appear after a valid AI prediction.'}
-            </Text>
-          </View>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Recommended action</Text>
-            <Text style={styles.infoText}>
-              {currentDiseaseGuidance
-                ? currentDiseaseGuidance.action
-                : 'Recommended action will appear after a valid AI prediction.'}
-            </Text>
-          </View>
-
-          <View style={styles.infoBox}>
-            <Text style={styles.infoTitle}>Prevention</Text>
-            <Text style={styles.infoText}>
-              {currentDiseaseGuidance
-                ? currentDiseaseGuidance.prevention
-                : 'Prevention guidance will appear after a valid AI prediction.'}
-            </Text>
-          </View>
-
-          <Text style={styles.disclaimer}>
-            AI guidance is not a final diagnosis.
-            Confirm with an agriculture expert before
-            using any pesticide. A healthy prediction
-            does not guarantee that a plant is disease-free.
-          </Text>
-
-          <PrimaryButton
-            title="Start New Scan"
-            onPress={startNewScan}
-          />
-
-          <SecondaryButton
-            title="View Scan History"
-            onPress={() => setScreen('history')}
+        {/* BACK BUTTON */}
+        <View style={styles.backContainer}>
+          <BackButton
+            title={
+              isHistoryResult
+                ? '← Back to History'
+                : '← Back to photo'
+            }
+            onPress={handleBack}
           />
         </View>
+
+        {/* RESULT HEADING */}
+        <Text style={styles.heading}>
+          Scan result
+        </Text>
+
+        <Text style={styles.subtitle}>
+          Saved to your history
+        </Text>
+
+        {/* SCANNED PHOTO */}
+        {photo && (
+          <Image
+            source={{ uri: photo }}
+            style={styles.previewImage}
+          />
+        )}
+
+        {/* CROP INFORMATION */}
+        <View style={styles.cropInfo}>
+          <Text style={styles.cropName}>
+            {selectedCrop || 'Unknown crop'}
+          </Text>
+
+          <View style={styles.statusBadge}>
+            <Text style={styles.statusBadgeText}>
+              Analysis complete
+            </Text>
+          </View>
+        </View>
+
+        {/* DISEASE NAME */}
+        <Text style={styles.diseaseName}>
+          {currentDiseaseGuidance?.name || 'Prediction unavailable'}
+        </Text>
+
+        {/* DISEASE PREDICTION */}
+        <Text style={styles.section}>
+          DISEASE PREDICTION
+        </Text>
+
+        <View style={styles.cardRow}>
+
+          <View style={styles.smallCard}>
+            <Text style={styles.infoTitle}>
+              Prediction
+            </Text>
+
+            <Text style={styles.infoText}>
+              {currentDiseaseGuidance?.name || 'Not available'}
+            </Text>
+          </View>
+
+          <View style={styles.smallCard}>
+            <Text style={styles.infoTitle}>
+              Confidence
+            </Text>
+
+            <Text style={styles.confidenceText}>
+              {predictionConfidence !== null &&
+              predictionConfidence !== undefined
+                ? `${predictionConfidence}%`
+                : 'Not available'}
+            </Text>
+          </View>
+
+        </View>
+
+        {/* FARMER GUIDANCE */}
+        <Text style={styles.section}>
+          FARMER GUIDANCE
+        </Text>
+
+        <View style={styles.cardRow}>
+
+          <View style={styles.guidanceCard}>
+            <Text style={styles.infoTitle}>
+              Symptoms
+            </Text>
+
+            <Text style={styles.infoText}>
+              {currentDiseaseGuidance?.symptoms || 'Information unavailable.'}
+            </Text>
+          </View>
+
+          <View style={styles.guidanceCard}>
+            <Text style={styles.infoTitle}>
+              Possible cause
+            </Text>
+
+            <Text style={styles.infoText}>
+              {currentDiseaseGuidance?.cause || 'Information unavailable.'}
+            </Text>
+          </View>
+
+        </View>
+
+        <View style={styles.cardRow}>
+
+          <View style={styles.guidanceCard}>
+            <Text style={styles.infoTitle}>
+              Prevention
+            </Text>
+
+            <Text style={styles.infoText}>
+              {currentDiseaseGuidance?.prevention || 'Information unavailable.'}
+            </Text>
+          </View>
+
+          <View style={styles.guidanceCard}>
+            <Text style={styles.infoTitle}>
+              Treatment
+            </Text>
+
+            <Text style={styles.infoText}>
+              {currentDiseaseGuidance?.action || 'Information unavailable.'}
+            </Text>
+          </View>
+
+        </View>
+
+        {/* DISCLAIMER */}
+        <Text style={styles.disclaimer}>
+          AI guidance is not a final diagnosis.
+          Confirm with a local agriculture expert before
+          using any pesticide.
+        </Text>
+
+        {/* NEW SCAN BUTTON - ONLY FOR NEW AI RESULTS */}
+        {!isHistoryResult && (
+          <View style={styles.buttonContainer}>
+            <PrimaryButton
+              title="Scan another leaf"
+              onPress={startNewScan}
+            />
+          </View>
+        )}
+
       </ScrollView>
+
+      {/* BOTTOM NAVIGATION */}
+      <View style={styles.footer}>
+        <BottomNavigation
+          activeTab="scan"
+          onTabPress={handleTabPress}
+        />
+      </View>
+
     </SafeAreaView>
   );
 }
